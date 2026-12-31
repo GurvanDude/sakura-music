@@ -1,0 +1,90 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    # Runner standard, gratuit sur un repo public. Ne jamais prendre une
+    # variante -large ou -xlarge : elles sont payantes.
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Générer le son de test et le projet Xcode
+        run: |
+          python3 scripts/make_test_tone.py App/test-tone.wav
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+          xcodebuild -version
+
+      - name: Tests et captures (iPhone 17, iOS 27.2)
+        run: |
+          set -o pipefail
+          mkdir -p artifacts
+          xcodebuild test \
+            -project SakuraMusic.xcodeproj -scheme SakuraMusic \
+            -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.2' \
+            -derivedDataPath build/tests \
+            -resultBundlePath build/tests.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee artifacts/tests.log | grep -E "error:|warning:|Test (Case|Suite)|Executed|\*\*" || {
+              tail -n 80 artifacts/tests.log; exit 1; }
+
+      - name: Exporter les captures
+        if: always()
+        run: |
+          xcrun xcresulttool export attachments --path build/tests.xcresult --output-path build/attachments
+          python3 scripts/collect_screenshots.py build/attachments artifacts/captures
+
+      - name: Compiler pour iPhone, sans signature
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project SakuraMusic.xcodeproj -scheme SakuraMusic \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build/device \
+            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            | tee artifacts/device.log | grep -E "error:|warning:|\*\*" || {
+              tail -n 80 artifacts/device.log; exit 1; }
+
+      - name: Créer et contrôler le .ipa
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/device/Build/Products/Release-iphoneos/SakuraMusic.app build/ipa/Payload/
+          app=build/ipa/Payload/SakuraMusic.app
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.gurvandude.sakuramusic
+          test "$(lipo -archs "$app/SakuraMusic")" = arm64
+          test -f "$app/test-tone.wav"
+          (cd build/ipa && zip -qry SakuraMusic.ipa Payload)
+
+      - name: Publier le .ipa
+        uses: actions/upload-artifact@v7
+        with:
+          name: SakuraMusic-ipa
+          path: build/ipa/SakuraMusic.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publier les captures et journaux
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: captures-et-journaux
+          path: artifacts
+          retention-days: 14

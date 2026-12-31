@@ -1,0 +1,31 @@
+# Musique : jamais dans le dépôt public (le son de test est généré par script)
+*.mp3
+*.m4a
+*.aac
+*.alac
+*.wav
+*.flac
+*.aif
+*.aiff
+*.ogg
+*.lrc
+
+# Signature et secrets
+*.ipa
+*.p12
+*.cer
+*.mobileprovision
+.env*
+
+# Fichiers générés
+*.xcodeproj
+App/Info.plist
+UITests/Info.plist
+build/
+DerivedData/
+.build/
+*.xcresult
+artifacts/
+__pycache__/
+.DS_Store
+.claude/settings.local.json

@@ -1,0 +1,58 @@
+# Source de vérité du projet Xcode : le .xcodeproj est généré par XcodeGen en CI.
+name: SakuraMusic
+options:
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+packages:
+  MusicCore:
+    path: Packages/MusicCore
+targets:
+  SakuraMusic:
+    type: application
+    platform: iOS
+    sources:
+      - App
+    dependencies:
+      - package: MusicCore
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Sakura Music
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: fr
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+    settings:
+      base:
+        # NE JAMAIS CHANGER : iOS rattache les données de l'app à cet identifiant.
+        PRODUCT_BUNDLE_IDENTIFIER: com.gurvandude.sakuramusic
+  SakuraMusicUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - UITests
+    dependencies:
+      - target: SakuraMusic
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gurvandude.sakuramusic.uitests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  SakuraMusic:
+    build:
+      targets:
+        SakuraMusic: all
+    test:
+      config: Debug
+      targets:
+        - package: MusicCore/MusicCoreTests
+        - SakuraMusicUITests
