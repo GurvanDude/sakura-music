@@ -111,6 +111,7 @@ jobs:
           app=build/ipa/Payload/SakuraMusic.app
           test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.gurvandude.sakuramusic
           test "$(lipo -archs "$app/SakuraMusic")" = arm64
+          test "$(plutil -extract UIDeviceFamily json -o - "$app/Info.plist")" = "[1]"
           test -f "$app/test-tone.wav"
           (cd build/ipa && zip -qry SakuraMusic.ipa Payload)
 

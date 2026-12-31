@@ -9,7 +9,6 @@ settings:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
-    TARGETED_DEVICE_FAMILY: "1"
 packages:
   MusicCore:
     path: Packages/MusicCore
@@ -35,6 +34,7 @@ targets:
       base:
         # NE JAMAIS CHANGER : iOS rattache les données de l'app à cet identifiant.
         PRODUCT_BUNDLE_IDENTIFIER: com.gurvandude.sakuramusic
+        TARGETED_DEVICE_FAMILY: "1" # iPhone seulement
   SakuraMusicUITests:
     type: bundle.ui-testing
     platform: iOS
