@@ -21,7 +21,7 @@ MusicCore n'importe jamais SwiftUI : une interface CarPlay pourra s'y brancher p
 ## Décisions
 - **XcodeGen** : `project.yml` fait foi, le `.xcodeproj` n'est pas versionné.
 - **Mode de langage Swift 5** : plus abordable pour débuter. Le code audio marque quand même ses closures `@Sendable` et revient sur le `MainActor`.
-- **Runner `xcode-27`** (standard, gratuit en public) : seul à fournir iOS 27. Jamais de `-large` ni `-xlarge`.
+- **Runner `xcode-27`** (standard, gratuit en public) : seul à fournir iOS 27. S'il est saturé, lancer le workflow à la main avec `macos-26` (iOS 26.5). Jamais de `-large` ni `-xlarge`.
 - **CI en trois jobs parallèles** (moteur, interface, `.ipa`) pour un retour rapide. N'installer que si les trois sont verts.
 - **Tests audio en rendu hors ligne** : les échantillons sont vérifiés en mémoire, sans carte son.
 - **Synchro PC (étape 5)** : script Python en lecture seule sur le Wi-Fi local, avec code d'appairage. Un fichier remplacé garde favoris et playlists ; une suppression demande confirmation.
