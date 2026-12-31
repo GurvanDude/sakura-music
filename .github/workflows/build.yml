@@ -13,55 +13,86 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+
+# Runner standard « xcode-27 », gratuit sur un repo public. Ne jamais prendre
+# une variante -large ou -xlarge : elles sont payantes.
+# Les jobs tournent en parallèle : n'installer le .ipa que si tout est vert.
 jobs:
-  ios:
-    # Runner standard, gratuit sur un repo public. Ne jamais prendre une
-    # variante -large ou -xlarge : elles sont payantes.
+  tests:
+    name: Tests ${{ matrix.name }}
     runs-on: xcode-27
-    timeout-minutes: 45
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: moteur
+            target: MusicCoreTests
+          - name: interface
+            target: SakuraMusicUITests
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Générer le son de test et le projet Xcode
-        run: |
-          python3 scripts/make_test_tone.py App/test-tone.wav
-          command -v xcodegen || brew install xcodegen
-          xcodegen generate
-          xcodebuild -version
+        run: scripts/prepare.sh
 
-      - name: Tests et captures (iPhone 17, iOS 27.2)
+      - name: Tests (iPhone 17, iOS 27.2)
         run: |
           set -o pipefail
           mkdir -p artifacts
           xcodebuild test \
             -project SakuraMusic.xcodeproj -scheme SakuraMusic \
+            -only-testing:${{ matrix.target }} \
             -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.2' \
             -derivedDataPath build/tests \
             -resultBundlePath build/tests.xcresult \
             CODE_SIGNING_ALLOWED=NO \
             | tee artifacts/tests.log | grep -E "error:|warning:|Test (Case|Suite)|Executed|\*\*" || {
               tail -n 80 artifacts/tests.log; exit 1; }
+          # Un filtre qui ne trouve aucun test ne doit pas passer pour un succès.
+          grep -qE "Executed [1-9][0-9]* test" artifacts/tests.log
 
       - name: Exporter les captures
-        if: always()
+        if: always() && matrix.name == 'interface'
         run: |
           xcrun xcresulttool export attachments --path build/tests.xcresult --output-path build/attachments
           python3 scripts/collect_screenshots.py build/attachments artifacts/captures
 
+      - name: Publier les captures et journaux
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: resultats-${{ matrix.name }}
+          path: artifacts
+          retention-days: 14
+
+  ipa:
+    name: Fichier .ipa
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Générer le son de test et le projet Xcode
+        run: scripts/prepare.sh
+
       - name: Compiler pour iPhone, sans signature
         run: |
           set -o pipefail
+          mkdir -p build
           xcodebuild build \
             -project SakuraMusic.xcodeproj -scheme SakuraMusic \
             -configuration Release -destination 'generic/platform=iOS' \
             -derivedDataPath build/device \
             CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} \
-            | tee artifacts/device.log | grep -E "error:|warning:|\*\*" || {
-              tail -n 80 artifacts/device.log; exit 1; }
+            | tee build/device.log | grep -E "error:|warning:|\*\*" || {
+              tail -n 80 build/device.log; exit 1; }
 
       - name: Créer et contrôler le .ipa
         run: |
@@ -80,11 +111,3 @@ jobs:
           path: build/ipa/SakuraMusic.ipa
           if-no-files-found: error
           retention-days: 30
-
-      - name: Publier les captures et journaux
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: captures-et-journaux
-          path: artifacts
-          retention-days: 14
