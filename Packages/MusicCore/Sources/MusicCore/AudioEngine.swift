@@ -66,12 +66,16 @@ public final class AudioEngine {
         if state == .stopped {
             playbackID += 1
             let id = playbackID
+            // .dataPlayedBack attend la fin réelle au haut-parleur, mais n'existe pas
+            // sans sortie audio : en rendu hors ligne, on utilise .dataRendered.
+            let endSignal: AVAudioPlayerNodeCompletionCallbackType =
+                engine.isInManualRenderingMode ? .dataRendered : .dataPlayedBack
             node.scheduleSegment(
                 file,
                 startingFrame: 0,
                 frameCount: AVAudioFrameCount(file.length),
                 at: nil,
-                completionCallbackType: .dataPlayedBack
+                completionCallbackType: endSignal
             ) { @Sendable [weak self] _ in
                 // Appelé depuis un thread audio : on revient sur le thread principal.
                 Task { @MainActor in self?.playbackDidEnd(id) }

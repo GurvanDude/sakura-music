@@ -2,7 +2,7 @@ import XCTest
 
 @MainActor
 final class PlaybackUITests: XCTestCase {
-    func testPlayThenPause() {
+    func testPlayPauseEndAndReplay() {
         let app = XCUIApplication()
         app.launch()
 
@@ -22,11 +22,21 @@ final class PlaybackUITests: XCTestCase {
 
         button.tap()
         wait(for: "label == 'Lecture'", on: button)
+
+        // Reprise jusqu'à la fin du son (12 s) : le lecteur doit s'arrêter seul.
+        button.tap()
+        wait(for: "label == 'Pause'", on: button)
+        wait(for: "label == 'Lecture'", on: button, timeout: 25)
+        XCTAssertEqual(time.label, initialTime)
+
+        button.tap()
+        wait(for: "label == 'Pause'", on: button)
+        wait(for: "label != '\(initialTime)'", on: time)
     }
 
-    private func wait(for format: String, on element: XCUIElement) {
+    private func wait(for format: String, on element: XCUIElement, timeout: TimeInterval = 7) {
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: format), object: element)
-        XCTAssertEqual(XCTWaiter().wait(for: [expectation], timeout: 7), .completed, format)
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation], timeout: timeout), .completed, format)
     }
 
     private func capture(_ app: XCUIApplication, _ name: String) {

@@ -37,6 +37,16 @@ jobs:
         with:
           persist-credentials: false
 
+      # Démarre en arrière-plan pendant la préparation et la compilation.
+      - name: Démarrer le simulateur
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          devices = json.load(sys.stdin)['devices']['com.apple.CoreSimulator.SimRuntime.iOS-27-2']
+          print(next(d['udid'] for d in devices if d['name'] == 'iPhone 17'))")
+          xcrun simctl boot "$udid"
+          echo "SIMULATOR=$udid" >> "$GITHUB_ENV"
+
       - name: Générer le son de test et le projet Xcode
         run: scripts/prepare.sh
 
@@ -47,7 +57,7 @@ jobs:
           xcodebuild test \
             -project SakuraMusic.xcodeproj -scheme SakuraMusic \
             -only-testing:${{ matrix.target }} \
-            -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.2' \
+            -destination "platform=iOS Simulator,id=$SIMULATOR" \
             -derivedDataPath build/tests \
             -resultBundlePath build/tests.xcresult \
             CODE_SIGNING_ALLOWED=NO \
