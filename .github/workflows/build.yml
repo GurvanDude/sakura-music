@@ -44,32 +44,29 @@ jobs:
         with:
           persist-credentials: false
 
-      # Démarre en arrière-plan pendant la préparation et la compilation.
-      - name: Démarrer le simulateur
+      - name: Générer le son de test et le projet Xcode
+        run: scripts/prepare.sh
+
+      - name: Choisir le simulateur iPhone 17
         run: |
           udid=$(xcrun simctl list devices available -j | python3 -c "
           import json, os, sys
           devices = json.load(sys.stdin)['devices']['com.apple.CoreSimulator.SimRuntime.' + os.environ['SIMULATOR_RUNTIME']]
           print(next(d['udid'] for d in devices if d['name'] == 'iPhone 17'))")
-          xcrun simctl boot "$udid"
           echo "SIMULATOR=$udid" >> "$GITHUB_ENV"
 
-      - name: Générer le son de test et le projet Xcode
-        run: scripts/prepare.sh
+      # Compiler, démarrer le simulateur et tester l'un après l'autre : en même
+      # temps, ils surchargent la machine et l'outil de test d'Apple se fige.
+      - name: Compiler les tests
+        run: scripts/xcodebuild.sh compilation build-for-testing -only-testing:${{ matrix.target }} -destination "id=$SIMULATOR" -derivedDataPath build/tests
 
-      - name: Tests (iPhone 17)
+      - name: Démarrer le simulateur
+        run: xcrun simctl bootstatus "$SIMULATOR" -b
+        timeout-minutes: 8
+
+      - name: Tests
         run: |
-          set -o pipefail
-          mkdir -p artifacts
-          xcodebuild test \
-            -project SakuraMusic.xcodeproj -scheme SakuraMusic \
-            -only-testing:${{ matrix.target }} \
-            -destination "platform=iOS Simulator,id=$SIMULATOR" \
-            -derivedDataPath build/tests \
-            -resultBundlePath build/tests.xcresult \
-            CODE_SIGNING_ALLOWED=NO \
-            | tee artifacts/tests.log | grep -E "error:|warning:|Test (Case|Suite)|Executed|\*\*" || {
-              tail -n 80 artifacts/tests.log; exit 1; }
+          scripts/xcodebuild.sh tests test-without-building -only-testing:${{ matrix.target }} -destination "id=$SIMULATOR" -derivedDataPath build/tests -resultBundlePath build/tests.xcresult
           # Un filtre qui ne trouve aucun test ne doit pas passer pour un succès.
           grep -qE "Executed [1-9][0-9]* test" artifacts/tests.log
 
@@ -101,15 +98,7 @@ jobs:
 
       - name: Compiler pour iPhone, sans signature
         run: |
-          set -o pipefail
-          mkdir -p build
-          xcodebuild build \
-            -project SakuraMusic.xcodeproj -scheme SakuraMusic \
-            -configuration Release -destination 'generic/platform=iOS' \
-            -derivedDataPath build/device \
-            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} \
-            | tee build/device.log | grep -E "error:|warning:|\*\*" || {
-              tail -n 80 build/device.log; exit 1; }
+          scripts/xcodebuild.sh iphone build -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/device CURRENT_PROJECT_VERSION=${{ github.run_number }}
 
       - name: Créer et contrôler le .ipa
         run: |
